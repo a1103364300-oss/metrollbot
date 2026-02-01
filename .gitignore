@@ -1,0 +1,40 @@
+# Metrollbot
+
+# 忽略环境变量文件
+.env
+.env.local
+.env.*.local
+
+# 忽略数据目录
+data/
+*.db
+*.log
+
+# 忽略 IDE 配置
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# 忽略系统文件
+.DS_Store
+Thumbs.db
+
+# 忽略构建产物
+dist/
+build/
+*.exe
+*.dll
+*.so
+*.dylib
+
+# 忽略依赖
+node_modules/
+vendor/
+
+# 忽略临时文件
+tmp/
+temp/
+*.tmp
+*.bak

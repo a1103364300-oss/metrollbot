@@ -1,0 +1,85 @@
+# Metrollbot 风控系统补丁
+# 应用方法: git apply patches/risk_control.patch
+
+--- a/internal/trader/risk_control.go
++++ b/internal/trader/risk_control.go
+@@ -1,6 +1,7 @@
+ package trader
+
+ import (
++	"math"
+ 	"time"
+ )
+
+@@ -10,6 +11,15 @@ type RiskControl struct {
+ 	MaxMarginUsage     float64
+ 	MinConfidence      int
+ 	MaxPositions       int
++	// Metrollbot 新增
++	SingleLossLimit    float64 // 单笔最大亏损比例
++	DailyLossLimit     float64 // 每日最大亏损比例
++	TotalDrawdownLimit float64 // 总回撤限制
++}
++
++// Metrollbot: 动态仓位计算
++func (rc *RiskControl) CalculateDynamicPosition(balance, stopLossPct, leverage float64) float64 {
++	return (balance * rc.SingleLossLimit) / (stopLossPct * leverage)
+ }
+
+ // Metrollbot: 检查是否允许开仓
+@@ -20,6 +30,11 @@ func (rc *RiskControl) CanOpenPosition(
+ 		return false, "信心不足"
+ 	}
+
++	// 检查保证金使用率
++	if marginUsage > rc.MaxMarginUsage {
++		return false, "保证金使用率过高"
++	}
++
+ 	// 检查持仓数量
+ 	if currentPositions >= rc.MaxPositions {
+ 		return false, "持仓数量已达上限"
+@@ -28,6 +43,35 @@ func (rc *RiskControl) CanOpenPosition(
+ 	return true, ""
+ }
+
++// Metrollbot: 检查每日亏损
++func (rc *RiskControl) CheckDailyLoss(dailyPnL, initialBalance float64) (bool, string) {
++	dailyLossPct := math.Abs(dailyPnL) / initialBalance
++	
++	if dailyPnL < 0 && dailyLossPct > rc.DailyLossLimit {
++		return false, "每日亏损已达上限，暂停交易"
++	}
++	
++	return true, ""
++}
++
++// Metrollbot: 检查总回撤
++func (rc *RiskControl) CheckTotalDrawdown(currentEquity, peakEquity float64) (bool, string) {
++	drawdown := (peakEquity - currentEquity) / peakEquity
++	
++	if drawdown > rc.TotalDrawdownLimit {
++		return false, "总回撤已达上限，强制停止"
++	}
++	
++	// 回撤警告
++	if drawdown > rc.TotalDrawdownLimit * 0.5 {
++		// 降低仓位 50%
++		return true, "回撤警告：建议降低仓位"
++	}
++	
++	return true, ""
++}
+
+ // Metrollbot: 默认风控配置
+ func DefaultRiskControl() *RiskControl {
+@@ -36,5 +80,8 @@ func DefaultRiskControl() *RiskControl {
+ 		MaxLeverageAltcoin: 5,
+ 		MaxMarginUsage:     0.7,
+ 		MinConfidence:      80,
+ 		MaxPositions:       3,
++		SingleLossLimit:    0.02,
++		DailyLossLimit:     0.05,
++		TotalDrawdownLimit: 0.20,
+ 	}
+ }

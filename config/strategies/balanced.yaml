@@ -1,0 +1,31 @@
+# 平衡策略配置
+# 适合有经验的交易者
+
+# 继承默认配置
+extends: default
+
+risk_control:
+  max_leverage:
+    btc_eth: 5
+    altcoin: 3
+  max_margin_usage: 0.6
+  max_positions: 3
+  min_confidence: 80
+  single_loss_limit: 0.02
+  daily_loss_limit: 0.05
+
+cooldown:
+  after_open: 30
+  after_stop_loss: 60
+  max_daily_trades: 8
+
+stop_loss:
+  atr_multiplier: 2
+  fixed_pct: 0.03
+
+coin_filter:
+  static_coins:
+    - BTCUSDT
+    - ETHUSDT
+    - SOLUSDT
+    - BNBUSDT

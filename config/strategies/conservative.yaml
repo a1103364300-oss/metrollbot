@@ -1,0 +1,29 @@
+# 保守策略配置
+# 适合新手和小资金用户
+
+# 继承默认配置
+extends: default
+
+risk_control:
+  max_leverage:
+    btc_eth: 3
+    altcoin: 2
+  max_margin_usage: 0.5
+  max_positions: 2
+  min_confidence: 85
+  single_loss_limit: 0.01
+  daily_loss_limit: 0.03
+
+cooldown:
+  after_open: 60
+  after_stop_loss: 120
+  max_daily_trades: 5
+
+stop_loss:
+  atr_multiplier: 1.5
+  fixed_pct: 0.02
+
+coin_filter:
+  static_coins:
+    - BTCUSDT
+    - ETHUSDT

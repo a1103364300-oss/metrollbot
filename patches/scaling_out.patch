@@ -1,0 +1,124 @@
+# Metrollbot 分批出场补丁
+# 应用方法: git apply patches/scaling_out.patch
+
+--- a/internal/trader/scaling_out.go
++++ b/internal/trader/scaling_out.go
+@@ -0,0 +1,120 @@
++package trader
++
++import (
++	"fmt"
++)
++
++// ScalingOutStage 分批出场阶段
++type ScalingOutStage struct {
++	ProfitPct float64 // 触发盈利百分比
++	ClosePct  float64 // 平仓百分比
++}
++
++// ScalingOutConfig 分批出场配置
++type ScalingOutConfig struct {
++	Enabled bool
++	Stages  []ScalingOutStage
++}
++
++// ScalingOutManager 分批出场管理器
++type ScalingOutManager struct {
++	config        *ScalingOutConfig
++	closedStages  map[string]int // 每个仓位已完成的阶段
++}
++
++// NewScalingOutManager 创建分批出场管理器
++func NewScalingOutManager(config *ScalingOutConfig) *ScalingOutManager {
++	return &ScalingOutManager{
++		config:       config,
++		closedStages: make(map[string]int),
++	}
++}
++
++// CheckScalingOut 检查是否需要分批出场
++func (m *ScalingOutManager) CheckScalingOut(
++	positionID string,
++	entryPrice float64,
++	currentPrice float64,
++	positionSize float64,
++) (shouldClose bool, closeSize float64, reason string) {
++	
++	if !m.config.Enabled {
++		return false, 0, ""
++	}
++	
++	// 计算当前盈利百分比
++	profitPct := (currentPrice - entryPrice) / entryPrice * 100
++	
++	// 获取已完成的阶段数
++	completedStages := m.closedStages[positionID]
++	
++	// 检查每个阶段
++	for i, stage := range m.config.Stages {
++		// 跳过已完成的阶段
++		if i < completedStages {
++			continue
++		}
++		
++		// 检查是否达到触发条件
++		if profitPct >= stage.ProfitPct {
++			closeSize = positionSize * stage.ClosePct / 100
++			reason = fmt.Sprintf("分批止盈阶段 %d: 盈利 %.2f%% >= %.2f%%", 
++				i+1, profitPct, stage.ProfitPct)
++			
++			// 记录已完成的阶段
++			m.closedStages[positionID] = i + 1
++			
++			return true, closeSize, reason
++		}
++	}
++	
++	return false, 0, ""
++}
++
++// ResetPosition 重置仓位的分批出场状态
++func (m *ScalingOutManager) ResetPosition(positionID string) {
++	delete(m.closedStages, positionID)
++}
++
++// DefaultScalingOutConfig 默认分批出场配置
++func DefaultScalingOutConfig() *ScalingOutConfig {
++	return &ScalingOutConfig{
++		Enabled: true,
++		Stages: []ScalingOutStage{
++			{ProfitPct: 10, ClosePct: 30}, // 盈利 10% 平仓 30%
++			{ProfitPct: 20, ClosePct: 30}, // 盈利 20% 平仓 30%
++			{ProfitPct: 0, ClosePct: 40},  // 剩余使用移动止盈
++		},
++	}
++}
++
++// ProfitProtection 利润保护
++type ProfitProtection struct {
++	ProfitThreshold   float64 // 盈利阈值
++	DrawdownThreshold float64 // 回撤阈值
++}
++
++// CheckProfitProtection 检查利润保护
++func CheckProfitProtection(
++	entryPrice float64,
++	currentPrice float64,
++	peakPrice float64,
++	config *ProfitProtection,
++) (shouldClose bool, reason string) {
++	
++	// 计算盈利百分比
++	profitPct := (currentPrice - entryPrice) / entryPrice
++	
++	// 计算从峰值的回撤
++	drawdownPct := (peakPrice - currentPrice) / peakPrice
++	
++	// 检查利润保护条件
++	if profitPct > config.ProfitThreshold && drawdownPct >= config.DrawdownThreshold {
++		return true, fmt.Sprintf("利润保护触发: 盈利 %.2f%% 回撤 %.2f%%", 
++			profitPct*100, drawdownPct*100)
++	}
++	
++	return false, ""
++}

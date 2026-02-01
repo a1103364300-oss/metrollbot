@@ -1,0 +1,137 @@
+# Metrollbot 冷却期补丁
+# 应用方法: git apply patches/cooldown.patch
+
+--- a/internal/trader/cooldown.go
++++ b/internal/trader/cooldown.go
+@@ -0,0 +1,130 @@
++package trader
++
++import (
++	"fmt"
++	"sync"
++	"time"
++)
++
++// CooldownType 冷却类型
++type CooldownType string
++
++const (
++	CooldownAfterOpen       CooldownType = "after_open"
++	CooldownAfterStopLoss   CooldownType = "after_stop_loss"
++	CooldownAfterTakeProfit CooldownType = "after_take_profit"
++)
++
++// CooldownConfig 冷却期配置
++type CooldownConfig struct {
++	AfterOpen       time.Duration // 开仓后冷却
++	AfterStopLoss   time.Duration // 止损后冷却
++	AfterTakeProfit time.Duration // 止盈后冷却
++	MaxDailyTrades  int           // 每日最大交易次数
++}
++
++// CooldownManager 冷却期管理器
++type CooldownManager struct {
++	config       *CooldownConfig
++	cooldownEnd  time.Time
++	cooldownType CooldownType
++	dailyTrades  int
++	lastResetDay int
++	mu           sync.RWMutex
++}
++
++// NewCooldownManager 创建冷却期管理器
++func NewCooldownManager(config *CooldownConfig) *CooldownManager {
++	return &CooldownManager{
++		config:       config,
++		cooldownEnd:  time.Time{},
++		dailyTrades:  0,
++		lastResetDay: time.Now().YearDay(),
++	}
++}
++
++// StartCooldown 开始冷却期
++func (m *CooldownManager) StartCooldown(cooldownType CooldownType) {
++	m.mu.Lock()
++	defer m.mu.Unlock()
++	
++	var duration time.Duration
++	switch cooldownType {
++	case CooldownAfterOpen:
++		duration = m.config.AfterOpen
++	case CooldownAfterStopLoss:
++		duration = m.config.AfterStopLoss
++	case CooldownAfterTakeProfit:
++		duration = m.config.AfterTakeProfit
++	default:
++		duration = m.config.AfterOpen
++	}
++	
++	m.cooldownEnd = time.Now().Add(duration)
++	m.cooldownType = cooldownType
++}
++
++// IsInCooldown 检查是否在冷却期
++func (m *CooldownManager) IsInCooldown() (bool, string) {
++	m.mu.RLock()
++	defer m.mu.RUnlock()
++	
++	if time.Now().Before(m.cooldownEnd) {
++		remaining := m.cooldownEnd.Sub(time.Now())
++		return true, fmt.Sprintf("冷却中 (%s): 剩余 %v", 
++			m.cooldownType, remaining.Round(time.Second))
++	}
++	
++	return false, ""
++}
++
++// RecordTrade 记录交易
++func (m *CooldownManager) RecordTrade() {
++	m.mu.Lock()
++	defer m.mu.Unlock()
++	
++	// 检查是否需要重置每日计数
++	today := time.Now().YearDay()
++	if today != m.lastResetDay {
++		m.dailyTrades = 0
++		m.lastResetDay = today
++	}
++	
++	m.dailyTrades++
++}
++
++// CanTrade 检查是否可以交易
++func (m *CooldownManager) CanTrade() (bool, string) {
++	// 检查冷却期
++	if inCooldown, reason := m.IsInCooldown(); inCooldown {
++		return false, reason
++	}
++	
++	// 检查每日交易次数
++	m.mu.RLock()
++	defer m.mu.RUnlock()
++	
++	if m.dailyTrades >= m.config.MaxDailyTrades {
++		return false, fmt.Sprintf("每日交易次数已达上限 (%d/%d)", 
++			m.dailyTrades, m.config.MaxDailyTrades)
++	}
++	
++	return true, ""
++}
++
++// GetRemainingTrades 获取剩余交易次数
++func (m *CooldownManager) GetRemainingTrades() int {
++	m.mu.RLock()
++	defer m.mu.RUnlock()
++	
++	return m.config.MaxDailyTrades - m.dailyTrades
++}
++
++// DefaultCooldownConfig 默认冷却期配置
++func DefaultCooldownConfig() *CooldownConfig {
++	return &CooldownConfig{
++		AfterOpen:       30 * time.Minute,
++		AfterStopLoss:   60 * time.Minute,
++		AfterTakeProfit: 30 * time.Minute,
++		MaxDailyTrades:  10,
++	}
++}

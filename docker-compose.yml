@@ -1,0 +1,64 @@
+# Metrollbot Docker Compose
+# 基于 NOFX 的改进版 AI 自动化交易系统
+#
+# 快速启动:
+# docker-compose up -d
+#
+# 查看日志:
+# docker-compose logs -f
+
+services:
+  metrollbot-backend:
+    image: ghcr.io/nofxaios/nofx/nofx-backend:latest
+    container_name: metrollbot-backend
+    restart: unless-stopped
+    stop_grace_period: 30s
+    ports:
+      - "${NOFX_BACKEND_PORT:-8080}:8080"
+    volumes:
+      - ./data:/app/data
+      - ./config:/app/config:ro
+      - /etc/localtime:/etc/localtime:ro
+    env_file:
+      - .env
+    environment:
+      - TZ=${TZ:-Asia/Shanghai}
+      - AI_MAX_TOKENS=8000
+      # Metrollbot 风控参数
+      - METROLLBOT_ENABLED=true
+      - MAX_LEVERAGE_BTC_ETH=${METROLLBOT_MAX_LEVERAGE_BTC_ETH:-10}
+      - MAX_LEVERAGE_ALTCOIN=${METROLLBOT_MAX_LEVERAGE_ALTCOIN:-5}
+      - MAX_MARGIN_USAGE=${METROLLBOT_MAX_MARGIN_USAGE:-0.7}
+      - MIN_CONFIDENCE=${METROLLBOT_MIN_CONFIDENCE:-80}
+    networks:
+      - metrollbot-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  metrollbot-frontend:
+    image: ghcr.io/nofxaios/nofx/nofx-frontend:latest
+    container_name: metrollbot-frontend
+    restart: unless-stopped
+    ports:
+      - "${NOFX_FRONTEND_PORT:-3000}:80"
+    networks:
+      - metrollbot-network
+    depends_on:
+      - metrollbot-backend
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 5s
+
+networks:
+  metrollbot-network:
+    driver: bridge
+
+volumes:
+  metrollbot-data:

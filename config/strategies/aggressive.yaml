@@ -1,0 +1,36 @@
+# 激进策略配置
+# 适合高风险偏好者（不推荐新手使用）
+
+# 继承默认配置
+extends: default
+
+risk_control:
+  max_leverage:
+    btc_eth: 10
+    altcoin: 5
+  max_margin_usage: 0.7
+  max_positions: 5
+  min_confidence: 75
+  single_loss_limit: 0.03
+  daily_loss_limit: 0.08
+
+cooldown:
+  after_open: 15
+  after_stop_loss: 30
+  max_daily_trades: 15
+
+stop_loss:
+  atr_multiplier: 2.5
+  fixed_pct: 0.04
+
+coin_filter:
+  static_coins:
+    - BTCUSDT
+    - ETHUSDT
+    - SOLUSDT
+    - BNBUSDT
+    - XRPUSDT
+  extended_coins:
+    - DOGEUSDT
+    - DOTUSDT
+    - AVAXUSDT

@@ -1,0 +1,157 @@
+# Metrollbot 默认配置
+# 基于实际交易经验优化的参数
+
+# ============================================
+# 风控系统配置
+# ============================================
+risk_control:
+  # 杠杆限制
+  max_leverage:
+    btc_eth: 10          # BTC/ETH 最大杠杆（原版 20x）
+    altcoin: 5           # 山寨币最大杠杆（原版 10x）
+  
+  # 仓位限制
+  max_margin_usage: 0.7  # 最大保证金使用率 70%（原版 90%）
+  max_positions: 3       # 最大持仓数量（原版 5）
+  min_position_size: 20  # 最小仓位 20 USDT
+  
+  # 单笔风险限制
+  single_loss_limit: 0.02    # 单笔最大亏损 2%
+  daily_loss_limit: 0.05     # 每日最大亏损 5%
+  total_drawdown_limit: 0.20 # 总回撤限制 20%
+  
+  # 开仓信心阈值
+  min_confidence: 80     # 最小开仓信心（原版 70）
+  high_confidence: 85    # 高信心阈值
+
+# ============================================
+# 冷却期配置
+# ============================================
+cooldown:
+  enabled: true
+  after_open: 30           # 开仓后冷却 30 分钟
+  after_stop_loss: 60      # 止损后冷却 60 分钟
+  after_take_profit: 30    # 止盈后冷却 30 分钟
+  max_daily_trades: 10     # 每日最大交易次数
+
+# ============================================
+# 分批出场配置 (Scaling Out)
+# ============================================
+scaling_out:
+  enabled: true
+  stages:
+    - profit_pct: 10       # 盈利 10%
+      close_pct: 30        # 平仓 30%
+    - profit_pct: 20       # 盈利 20%
+      close_pct: 30        # 平仓 30%
+    - profit_pct: 0        # 剩余部分
+      close_pct: 40        # 使用移动止盈
+
+# ============================================
+# 止损配置
+# ============================================
+stop_loss:
+  type: "atr"              # atr / fixed / trailing
+  atr_multiplier: 2        # ATR 倍数
+  fixed_pct: 0.03          # 固定止损 3%
+  min_stop_distance: 0.01  # 最小止损距离 1%
+  max_stop_distance: 0.05  # 最大止损距离 5%
+  
+  # 移动止损
+  trailing:
+    enabled: true
+    activation_profit: 0.05  # 盈利 5% 后启用
+    distance: 0.02           # 移动止损距离 2%
+
+# ============================================
+# 利润保护配置
+# ============================================
+profit_protection:
+  enabled: true
+  # 盈利回撤保护
+  profit_drawdown_exit:
+    profit_threshold: 0.05   # 盈利 > 5%
+    drawdown_threshold: 0.40 # 回撤 >= 40%
+    action: "close"          # 触发平仓
+  
+  # 保本止损
+  breakeven_stop:
+    activation_profit: 0.10  # 盈利 10% 后启用
+    buffer: 0.005            # 保本缓冲 0.5%
+
+# ============================================
+# 币种筛选配置
+# ============================================
+coin_filter:
+  # 静态币池（只交易这些币种）
+  static_coins:
+    - BTCUSDT
+    - ETHUSDT
+    - SOLUSDT
+    - BNBUSDT
+    - XRPUSDT
+  
+  # 可选扩展币种
+  extended_coins:
+    - DOGEUSDT
+    - DOTUSDT
+    - LTCUSDT
+    - AVAXUSDT
+    - LINKUSDT
+  
+  # 黑名单配置
+  blacklist:
+    enabled: true
+    consecutive_losses: 3    # 连续亏损 3 次加入黑名单
+    cooldown_hours: 24       # 黑名单冷却 24 小时
+  
+  # 波动率过滤
+  volatility_filter:
+    enabled: true
+    max_volatility: 0.05     # 最大波动率 5%
+
+# ============================================
+# 扫描间隔配置
+# ============================================
+scan_interval:
+  default: 30              # 默认 30 分钟
+  with_position: 15        # 持仓时 15 分钟
+  high_volatility: 10      # 高波动时 10 分钟
+
+# ============================================
+# AI 决策配置
+# ============================================
+ai_decision:
+  # 多重确认
+  multi_confirm:
+    enabled: true
+    timeframes:
+      - "15m"
+      - "1h"
+      - "4h"
+    min_aligned: 2         # 至少 2 个时间框架趋势一致
+  
+  # 数据预处理
+  preprocessing:
+    enabled: true
+    calculate_indicators: true  # 系统预计算指标
+    normalize_data: true        # 数据标准化
+
+# ============================================
+# 账户保护配置
+# ============================================
+account_protection:
+  # 回撤保护
+  drawdown_protection:
+    - threshold: 0.05      # 日回撤 5%
+      action: "reduce_50"  # 降低仓位 50%
+    - threshold: 0.10      # 日回撤 10%
+      action: "pause_24h"  # 暂停交易 24 小时
+    - threshold: 0.20      # 总回撤 20%
+      action: "stop"       # 强制停止
+  
+  # 保证金监控
+  margin_monitor:
+    warning_level: 0.70    # 警告级别 70%
+    reduce_level: 0.80     # 减仓级别 80%
+    emergency_level: 0.90  # 紧急平仓级别 90%
